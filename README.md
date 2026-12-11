@@ -21,6 +21,10 @@ Individual work. About two hours in class; you can finish until the start of the
 4. `make bootstrap`, then `make init`.
 5. Follow the Workshop 2 handout.
 
+The toolbox uses a smaller custom Ubuntu image to reduce build disk usage. Unlike
+the default Codespaces image, its container counts toward Codespaces storage.
+Docker runs inside the dev container, with its own images and containers.
+
 ## What you write
 
 | Path | What |

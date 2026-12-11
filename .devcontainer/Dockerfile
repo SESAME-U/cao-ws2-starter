@@ -1,7 +1,6 @@
-FROM mcr.microsoft.com/devcontainers/universal:2
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
-RUN for source in /etc/apt/sources.list.d/*; do \
-      if [ -f "$source" ] && grep -q 'dl.yarnpkg.com' "$source"; then \
-        rm "$source"; \
-      fi; \
-    done
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openssh-client python3 python3-pip python3-venv unzip \
+    && rm -rf /var/lib/apt/lists/*
