@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+# The page is the same on every instance. /whoami answers with the name of
+# the instance serving the request, read by nginx at runtime ($hostname),
+# so one image works for any number of instances.
+server {
+    listen 80 default_server;
+    root /var/www/html;
+    index index.html;
+
+    add_header X-Served-By $hostname always;
+
+    location = /whoami {
+        default_type text/plain;
+        return 200 "$hostname image-v{{ web_image_version }}\n";
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

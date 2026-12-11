@@ -1,0 +1,108 @@
+name: Autograding
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  checks: write
+  actions: read
+  contents: read
+
+jobs:
+  run-autograding-tests:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-classroom[bot]'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.6"
+          terraform_wrapper: false
+
+      - uses: hashicorp/setup-packer@main
+        with:
+          version: "latest"
+
+      - name: Install Ansible
+        run: pip install --quiet ansible-core
+
+      - name: Terraform init (no backend, no Azure)
+        run: terraform -chdir=infra init -backend=false
+
+      - name: Format
+        id: fmt
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "terraform fmt: code is formatted"
+          command: bash -c "grep -q 'resource \"azurerm_lb\"' infra/lb.tf && terraform fmt -check -recursive infra"
+          timeout: 5
+          max-score: 1
+
+      - name: Validate
+        id: validate
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "terraform validate: configuration is valid"
+          command: bash -c "grep -q 'resource \"azurerm_linux_virtual_machine_scale_set\"' infra/vmss.tf && terraform -chdir=infra validate -no-tests"
+          timeout: 5
+          max-score: 1
+
+      - name: Packer
+        id: packer
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "Packer template and Ansible playbook (static checks)"
+          command: bash scripts/check-packer.sh
+          timeout: 10
+          max-score: 2
+
+      - name: Load balancer
+        id: lb
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "Load balancer, probe and rule (mocked)"
+          command: terraform -chdir=infra test -filter=tests/lb.tftest.hcl
+          timeout: 10
+          max-score: 3
+
+      - name: Scale set
+        id: vmss
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "Scale set: image, zones, pool, rolling upgrades (mocked)"
+          command: terraform -chdir=infra test -filter=tests/vmss.tftest.hcl
+          timeout: 10
+          max-score: 5
+
+      - name: Outputs
+        id: outputs
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "Outputs after a mocked apply"
+          command: terraform -chdir=infra test -filter=tests/outputs.tftest.hcl
+          timeout: 10
+          max-score: 2
+
+      - name: Submission answered
+        id: submission
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: "SUBMISSION.md complete"
+          command: bash scripts/check-submission.sh
+          timeout: 5
+          max-score: 2
+
+      - name: Autograding Reporter
+        uses: classroom-resources/autograding-grading-reporter@v1
+        env:
+          FMT_RESULTS: "${{ steps.fmt.outputs.result }}"
+          VALIDATE_RESULTS: "${{ steps.validate.outputs.result }}"
+          PACKER_RESULTS: "${{ steps.packer.outputs.result }}"
+          LB_RESULTS: "${{ steps.lb.outputs.result }}"
+          VMSS_RESULTS: "${{ steps.vmss.outputs.result }}"
+          OUTPUTS_RESULTS: "${{ steps.outputs.outputs.result }}"
+          SUBMISSION_RESULTS: "${{ steps.submission.outputs.result }}"
+        with:
+          runners: fmt,validate,packer,lb,vmss,outputs,submission

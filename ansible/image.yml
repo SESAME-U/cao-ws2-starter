@@ -1,0 +1,9 @@
+---
+# Runs inside Packer, on the temporary build VM, before the image is captured.
+# Everything a web server needs is installed here, once: the instances that
+# boot from the image need no internet access and no configuration at boot.
+- name: Bake the web server image
+  hosts: all
+  become: true
+  roles:
+    - role: web
